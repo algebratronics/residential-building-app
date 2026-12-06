@@ -6,6 +6,7 @@ import { fmtNum, fmtDate, today, entryTitle, owedText, plain, toast, useLoad, Lo
 
 // Turns the report on the page into a PDF file. Loaded only when the button is pressed.
 const PDF_LIB = 'https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js';
+const PDF_LIB_SRI = 'sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc';
 
 const NBSP = String.fromCharCode(0xa0);
 
@@ -180,7 +181,7 @@ export function Report({ building, ov, unitId }) {
   async function pdf() {
     setBusy(true);
     try {
-      await loadScript(PDF_LIB);
+      await loadScript(PDF_LIB, PDF_LIB_SRI);
       // The PDF maker drops the spaces between Arabic words. Non-breaking spaces survive, so the
       // file is made from a copy of the report that uses those (long notes keep a few normal
       // spaces, so they can still wrap).

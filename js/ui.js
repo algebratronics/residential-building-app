@@ -78,10 +78,15 @@ export function downloadFile(name, text, type = 'application/json') {
 
 // Loads a script from the CDN the first time it is needed (the PDF maker is large, so not at start-up).
 const scripts = {};
-export const loadScript = (src) =>
+// integrity: the file's SHA-384 hash, so the browser refuses a tampered copy.
+export const loadScript = (src, integrity) =>
   (scripts[src] ??= new Promise((resolve, reject) => {
     const el = document.createElement('script');
     el.src = src;
+    if (integrity) {
+      el.integrity = integrity;
+      el.crossOrigin = 'anonymous';
+    }
     el.onload = resolve;
     el.onerror = () => {
       delete scripts[src];
