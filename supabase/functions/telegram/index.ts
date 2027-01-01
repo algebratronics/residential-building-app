@@ -8,10 +8,9 @@ const TOKEN = Deno.env.get('TELEGRAM_BOT_TOKEN') ?? '';
 const URL_BASE = Deno.env.get('SUPABASE_URL')!;
 const KEY: string = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}').default ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
-type Lang = 'ar' | 'en';
-type Unit = { building: string; currency: string; label: string; owed: number; lang?: Lang };
+type Unit = { building: string; currency: string; label: string; dues: number; bills: number };
 type Entry = { kind: string; amount: number; date: string; month: string | null; category: string | null; note: string | null };
-type Job = { id: number; chat_id: number; lang: Lang; event: 'added' | 'removed'; entry: Entry; unit: Unit };
+type Job = { id: number; chat_id: number; event: 'added' | 'removed'; entry: Entry; unit: Unit };
 
 async function rpc(name: string, args: Record<string, unknown> = {}) {
   const headers: Record<string, string> = { apikey: KEY, 'Content-Type': 'application/json' };
@@ -34,59 +33,53 @@ async function telegram(method: string, body: Record<string, unknown> = {}) {
 
 // ---------------------------------------------------------------- texts
 
-const TEXT = {
-  ar: {
-    apt: 'شقة', now: 'الرصيد الآن', owes: 'مستحق', ahead: 'مدفوع مقدماً', settled: 'لا شيء مستحق',
-    date: 'التاريخ', note: 'ملاحظة', removed: 'حذف المدير هذه الحركة',
-    due: 'الاشتراك الشهري', extra: 'رسوم إضافية', payment: 'تم تسجيل سداد اشتراك', bill: 'فاتورة دفعها المدير عنك',
-    bill_payment: 'تم تسجيل سداد فاتورة',
-    water: 'مياه', gas: 'غاز', electricity: 'كهرباء', other: 'أخرى',
-    connected: 'تم ربط تيليجرام بشقتك. ستصلك هنا رسالة عند كل اشتراك أو سداد أو فاتورة.\n/balance الرصيد\n/stop إيقاف الرسائل',
-    bad_code: 'هذا الرابط مستخدم أو انتهت مدته. افتح تطبيق العمارة واضغط «ربط تيليجرام» مرة أخرى.',
-    hello: 'هذا البوت يرسل لك تحديثات شقتك. افتح تطبيق العمارة وسجّل الدخول ثم اضغط «ربط تيليجرام».',
-    help: '/balance الرصيد\n/stop إيقاف الرسائل',
-    stopped: 'تم إيقاف الرسائل. يمكنك الربط مرة أخرى من تطبيق العمارة.',
-  },
-  en: {
-    apt: 'Apt', now: 'Balance now', owes: 'due', ahead: 'paid ahead', settled: 'nothing owed',
-    date: 'Date', note: 'Note', removed: 'The manager deleted this entry',
-    due: 'Monthly fee', extra: 'Extra fee', payment: 'Fee payment recorded', bill: 'Bill the manager paid for you',
-    bill_payment: 'Bill repayment recorded',
-    water: 'Water', gas: 'Gas', electricity: 'Electricity', other: 'Other',
-    connected: 'Telegram is connected to your apartment. You will get a message here for every fee, payment and bill.\n/balance your balance\n/stop stop the messages',
-    bad_code: 'This link was already used or is too old. Open the building app and press "Connect Telegram" again.',
-    hello: 'This bot sends you the updates of your apartment. Open the building app, sign in and press "Connect Telegram".',
-    help: '/balance your balance\n/stop stop the messages',
-    stopped: 'The messages are stopped. You can connect again from the building app.',
-  },
+// Always Arabic, whatever language the resident uses the app in.
+const TEXT: Record<string, string> = {
+  apt: 'شقة', now: 'الرصيد الآن', fees: 'الاشتراكات', bills: 'الفواتير', total: 'الإجمالي', owes: 'مستحق', ahead: 'مدفوع مقدماً', settled: 'لا شيء مستحق',
+  date: 'التاريخ', note: 'ملاحظة', removed: 'حذف المدير هذه الحركة',
+  due: 'الاشتراك الشهري', extra: 'رسوم إضافية', payment: 'تم تسجيل سداد اشتراك', bill: 'فاتورة دفعها المدير عنك',
+  bill_payment: 'تم تسجيل سداد فاتورة',
+  water: 'مياه', gas: 'غاز', electricity: 'كهرباء', other: 'أخرى',
+  connected: 'تم ربط تيليجرام بشقتك. ستصلك هنا رسالة عند كل اشتراك أو سداد أو فاتورة.\n/balance الرصيد\n/stop إيقاف الرسائل',
+  bad_code: 'هذا الرابط مستخدم أو انتهت مدته. افتح تطبيق العمارة واضغط «ربط تيليجرام» مرة أخرى.',
+  hello: 'هذا البوت يرسل لك تحديثات شقتك. افتح تطبيق العمارة وسجّل الدخول ثم اضغط «ربط تيليجرام».',
+  help: '/balance الرصيد\n/stop إيقاف الرسائل',
+  stopped: 'تم إيقاف الرسائل. يمكنك الربط مرة أخرى من تطبيق العمارة.',
 };
 const ICON: Record<string, string> = { due: '🗓', extra: '🧾', payment: '✅', bill: '🧾', bill_payment: '✅' };
 
 // Left-to-right marks keep "240 EGP" in order inside Arabic text.
 const money = (n: number, cur: string) =>
   `\u2066${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${cur}\u2069`;
-const day = (iso: string, lang: Lang, opts: Intl.DateTimeFormatOptions) =>
-  new Date(iso.slice(0, 10) + 'T12:00:00Z').toLocaleDateString(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { timeZone: 'UTC', ...opts });
+const day = (iso: string, opts: Intl.DateTimeFormatOptions) =>
+  new Date(iso.slice(0, 10) + 'T12:00:00Z').toLocaleDateString('ar-EG-u-nu-latn', { timeZone: 'UTC', ...opts });
 
-const head = (u: Unit, lang: Lang) => `🏢 ${u.building} · ${TEXT[lang].apt} \u2066${u.label}\u2069`;
-function balance(u: Unit, lang: Lang) {
-  const x = TEXT[lang];
-  const owed = Number(u.owed);
-  const what = owed > 0.004 ? `${x.owes} ${money(owed, u.currency)}` : owed < -0.004 ? `${x.ahead} ${money(-owed, u.currency)}` : x.settled;
-  return `${x.now}: ${what}`;
+const head = (u: Unit) => `🏢 ${u.building} · ${TEXT.apt} \u2066${u.label}\u2069`;
+function amount(n: number, cur: string) {
+  return n > 0.004 ? `${TEXT.owes} ${money(n, cur)}` : n < -0.004 ? `${TEXT.ahead} ${money(-n, cur)}` : TEXT.settled;
+}
+// Monthly fees are owed to the building and bills to the manager, so each has its own line.
+function balance({ dues, bills, currency }: Unit) {
+  return [
+    `💰 ${TEXT.now}:`,
+    `• ${TEXT.fees}: ${amount(Number(dues), currency)}`,
+    `• ${TEXT.bills}: ${amount(Number(bills), currency)}`,
+    `• ${TEXT.total}: ${amount(Number(dues) + Number(bills), currency)}`,
+  ].join('\n');
 }
 
-export function message({ lang, event, entry: e, unit }: Job) {
-  const x = TEXT[lang] as Record<string, string>;
-  const about = e.kind === 'due' ? day(e.month ?? e.date, lang, { month: 'long', year: 'numeric' }) : e.category ? x[e.category] ?? e.category : '';
+export function message({ event, entry: e, unit }: Job) {
+  const x = TEXT;
+  const about = e.kind === 'due' ? day(e.month ?? e.date, { month: 'long', year: 'numeric' }) : e.category ? x[e.category] ?? e.category : '';
   const line = `${x[e.kind]}${about ? ` (${about})` : ''}: ${money(e.amount, unit.currency)}`;
   return [
-    head(unit, lang),
+    head(unit),
     event === 'removed' ? `🗑 ${x.removed}:\n${line}` : `${ICON[e.kind]} ${line}`,
-    e.kind !== 'due' && `${x.date}: ${day(e.date, lang, { day: 'numeric', month: 'short', year: 'numeric' })}`,
+    e.kind !== 'due' && `${x.date}: ${day(e.date, { day: 'numeric', month: 'short', year: 'numeric' })}`,
     e.note && `${x.note}: ${e.note}`,
-    balance(unit, lang),
-  ].filter(Boolean).join('\n');
+    '',
+    balance(unit),
+  ].filter((l) => typeof l === 'string').join('\n');
 }
 
 // ---------------------------------------------------------------- sending
@@ -117,7 +110,7 @@ async function sendWaiting() {
 
 // ---------------------------------------------------------------- what people type to the bot
 
-async function onMessage(m: { chat: { id: number; type: string }; from?: { language_code?: string }; text?: string }) {
+async function onMessage(m: { chat: { id: number; type: string }; text?: string }) {
   // Balances are private, so the bot never talks in groups.
   if (m.chat?.type !== 'private' || typeof m.text !== 'string') return;
   const chat = m.chat.id;
@@ -127,20 +120,18 @@ async function onMessage(m: { chat: { id: number; type: string }; from?: { langu
   if (command === '/start' && code) {
     const unit: Unit | null = await rpc('telegram_bot_connect', { p_code: code, p_chat: chat });
     if (unit) {
-      const lang = unit.lang ?? 'ar';
-      await say([head(unit, lang), TEXT[lang].connected, balance(unit, lang)].join('\n\n'));
+      await say([head(unit), TEXT.connected, balance(unit)].join('\n\n'));
       return;
     }
   }
   const units: Unit[] = await rpc('telegram_bot_units', { p_chat: chat });
-  const lang: Lang = units[0]?.lang ?? (m.from?.language_code?.startsWith('en') ? 'en' : 'ar');
-  const x = TEXT[lang];
+  const x = TEXT;
   if (command === '/start' && code) await say(x.bad_code);
   else if (!units.length) await say(x.hello);
   else if (command === '/stop') {
     await rpc('telegram_bot_forget', { p_chat: chat });
     await say(x.stopped);
-  } else if (command === '/balance') await say(units.map((u) => `${head(u, lang)}\n${balance(u, lang)}`).join('\n\n'));
+  } else if (command === '/balance') await say(units.map((u) => `${head(u)}\n${balance(u)}`).join('\n\n'));
   else await say(x.help);
 }
 

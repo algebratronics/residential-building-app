@@ -280,7 +280,7 @@ $$;
 
 create or replace function private.telegram_unit_info(p_unit uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('building', b.name, 'currency', b.currency, 'label', u.label, 'owed', x.dues + x.bills)
+  select jsonb_build_object('building', b.name, 'currency', b.currency, 'label', u.label, 'dues', x.dues, 'bills', x.bills)
   from public.units u
   join public.buildings b on b.id = u.building_id
   join private.unit_balances(u.building_id) x on x.unit_id = u.id
