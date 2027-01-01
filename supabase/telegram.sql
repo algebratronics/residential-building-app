@@ -275,7 +275,7 @@ $$;
 
 create or replace function public.telegram_bot_ready(p_username text) returns void
 language sql volatile security definer set search_path = '' as $$
-  update private.telegram_config set bot_username = p_username;
+  update private.telegram_config set bot_username = p_username where id;
 $$;
 
 create or replace function private.telegram_unit_info(p_unit uuid) returns jsonb
