@@ -374,6 +374,7 @@ function UnitDetail({ building, ov, id, openEntry, onEdit }) {
   const cur = building.currency;
   const u = ov.units.find((x) => x.id === id);
   const st = useLoad(() => db.listEntries(building.id, { unitId: id, limit: 500 }), [id]);
+  const tg = useLoad(() => db.telegramUnits(building.id), [building.id]);
   if (!u) return html`<p class="state">${t('not_found')} <a href="#/units"><u>${t('apartments')}</u></a></p>`;
 
   async function password() {
@@ -383,6 +384,16 @@ function UnitDetail({ building, ov, id, openEntry, onEdit }) {
       const pw = await db.setUnitPassword(u.id, latinDigits(typed));
       changed();
       await ask(t('password_is', { n: u.label, pw }), { info: true });
+    } catch (err) {
+      toast(errText(err), true);
+    }
+  }
+
+  async function telegramOff() {
+    if (!(await ask(t('tg_confirm_disconnect', { n: u.label }), { ok: t('tg_disconnect'), danger: true }))) return;
+    try {
+      await db.telegramDisconnect(u.id);
+      changed();
     } catch (err) {
       toast(errText(err), true);
     }
@@ -435,6 +446,12 @@ function UnitDetail({ building, ov, id, openEntry, onEdit }) {
     ${u.password
       ? html`<p class="small" style="margin-bottom:12px">${t('login_details')}: <bdi class="mono"><b>${u.label}</b></bdi> · ${t('password')}: <bdi class="mono"><b>${u.password}</b></bdi></p>`
       : u.has_password && html`<p class="small muted" style="margin-bottom:12px">${t('password_hidden')}</p>`}
+    ${tg.data?.ready &&
+    html`<p class="small muted" style="margin-bottom:12px">
+      ${tg.data.units[u.id]
+        ? html`${t('tg_unit_on', { n: tg.data.units[u.id] })} <button class="btn small" onClick=${telegramOff}>${t('tg_disconnect')}</button>`
+        : t('tg_unit_off')}
+    </p>`}
 
     <div class="tiles two">
       <${Tile} label=${t('fees')} value=${owedText(u.dues, cur)} alert=${u.dues > 0.004} good=${u.dues < -0.004} />

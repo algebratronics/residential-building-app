@@ -173,6 +173,15 @@ const en = {
   by_month: 'Month by month', month: 'Month', collected: 'Collected', spending_and_income: 'Spending and other income',
   report_problem: 'Report a problem', report_sent: 'Sent to the manager', reported_by_you: 'Reported by you',
   what_is_wrong: 'What is wrong?', my_apartment: 'My apartment', building_money: 'Building money',
+  tg_title: 'Updates on Telegram',
+  tg_hint: 'Get a Telegram message for every fee, payment and bill of your apartment. Telegram opens; press Start there.',
+  tg_on: 'Connected. Every fee, payment and bill of your apartment is sent to Telegram.',
+  tg_connect: 'Connect Telegram', tg_connect_more: 'Connect another phone', tg_stop: 'Stop Telegram messages',
+  tg_confirm_stop: 'Stop the Telegram messages of this apartment, on every connected phone?',
+  tg_unit_on: 'Telegram updates: on ({n} connected).', tg_disconnect: 'Disconnect',
+  tg_unit_off: 'Telegram updates: not connected. The resident turns them on after signing in.',
+  tg_confirm_disconnect: 'Stop sending the updates of apartment {n} to Telegram? Do this when a resident moves out. The next resident can connect their own.',
+  'err.telegram_off': 'Telegram is not set up yet.',
 };
 
 const ar = {
@@ -313,6 +322,15 @@ const ar = {
   by_month: 'شهراً بشهر', month: 'الشهر', collected: 'المحصّل', spending_and_income: 'المصروفات والإيرادات الأخرى',
   report_problem: 'الإبلاغ عن مشكلة', report_sent: 'تم الإرسال إلى المدير', reported_by_you: 'بلاغ منك',
   what_is_wrong: 'ما المشكلة؟', my_apartment: 'شقتي', building_money: 'أموال العمارة',
+  tg_title: 'التحديثات على تيليجرام',
+  tg_hint: 'تصلك رسالة على تيليجرام عند كل اشتراك أو سداد أو فاتورة تخص شقتك. سيفتح تيليجرام، اضغط هناك «ابدأ» (Start).',
+  tg_on: 'تم الربط. كل اشتراك أو سداد أو فاتورة تخص شقتك تصلك على تيليجرام.',
+  tg_connect: 'ربط تيليجرام', tg_connect_more: 'ربط هاتف آخر', tg_stop: 'إيقاف رسائل تيليجرام',
+  tg_confirm_stop: 'إيقاف رسائل تيليجرام لهذه الشقة على كل الهواتف المرتبطة؟',
+  tg_unit_on: 'تحديثات تيليجرام: مفعّلة (عدد المرتبطين {n}).', tg_disconnect: 'فصل',
+  tg_unit_off: 'تحديثات تيليجرام: غير مرتبطة. يفعّلها الساكن بعد الدخول إلى حسابه.',
+  tg_confirm_disconnect: 'إيقاف إرسال تحديثات الشقة {n} إلى تيليجرام؟ افعل ذلك عند انتقال الساكن، ويمكن للساكن الجديد ربط حسابه.',
+  'err.telegram_off': 'لم يتم إعداد تيليجرام بعد.',
 };
 
 const dict = lang === 'ar' ? ar : en;

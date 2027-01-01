@@ -294,6 +294,28 @@ export default {
     return ok(await sb.rpc('restore_backup', { p_building: buildingId, p_backup: id, p_data: data }));
   },
 
+  // ---- Telegram (supabase/telegram.sql)
+  // { ready, units: { unit id: number of chats } }. Before the add-on is installed: not ready.
+  async telegramUnits(buildingId) {
+    const { data, error } = await sb.rpc('telegram_units', { p_building: buildingId });
+    return error ? { ready: false, units: {} } : data;
+  },
+  async telegramDisconnect(unitId) {
+    ok(await sb.rpc('telegram_disconnect', { p_unit: unitId }));
+  },
+  async telegramStatus() {
+    const { data, error } = await sb.rpc('telegram_status', { p_token: getToken() });
+    return error ? { ready: false, chats: 0 } : data;
+  },
+  // The address that opens the bot and ties that Telegram account to this apartment.
+  async telegramLink(lang) {
+    const { bot, code } = ok(await sb.rpc('telegram_link', { p_token: getToken(), p_lang: lang }));
+    return `https://t.me/${bot}?start=${code}`;
+  },
+  async telegramUnlink() {
+    ok(await sb.rpc('telegram_unlink', { p_token: getToken() }));
+  },
+
   // ---- resident
   async residentOverview() {
     const { data, error } = await sb.rpc('resident_overview', { p_token: getToken() });

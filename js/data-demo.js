@@ -519,6 +519,29 @@ export default {
     return { units: v.units.length, entries: v.entries.length, taken_at: v.taken_at };
   },
 
+  // ---- Telegram (the demo only pretends to connect; no message is sent)
+  async telegramUnits() {
+    requireManager();
+    return { ready: true, units: s.telegram ?? {} };
+  },
+  async telegramDisconnect(unitId) {
+    requireManager();
+    delete s.telegram?.[unitId];
+    save();
+  },
+  async telegramStatus() {
+    return { ready: true, chats: s.telegram?.[residentUnit().id] ?? 0 };
+  },
+  async telegramLink() {
+    (s.telegram ??= {})[residentUnit().id] = 1;
+    save();
+    return null;
+  },
+  async telegramUnlink() {
+    delete s.telegram?.[residentUnit().id];
+    save();
+  },
+
   // ---- resident
   async residentOverview() {
     const unit = residentUnit();

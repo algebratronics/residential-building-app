@@ -30,6 +30,7 @@ Arabic and English. Anyone can register their own building; each building's data
 
 - Sees what it owes or has paid in advance, with a full statement.
 - Does **not** see the building fund, the building's expenses or other apartments' balances.
+- Can connect Telegram and get a message for every fee, payment and bill of their own apartment.
 
 ## Try it on this PC
 
@@ -82,6 +83,28 @@ so either set up your own sender (**Authentication > Emails > SMTP settings**) o
 3. In **Settings**, copy the resident link and send it to the residents with their passwords.
 4. In **Apartments**, set each apartment's fee, resident name and opening balance.
 5. In **Settings**, enter the money that is already in the building fund.
+
+## Updates on Telegram (optional)
+
+Residents get a message from a Telegram bot when an entry of their apartment is added or deleted, and on the first of
+each month when the fee is charged. Nobody gets anything until they press **Connect Telegram** in their account.
+The bot also answers `/balance` and `/stop`.
+
+1. In Telegram open **@BotFather**, send `/newbot` and choose a name. It answers with the bot's token.
+2. In Supabase open **Edge Functions > Secrets** and add the token as `TELEGRAM_BOT_TOKEN`. Keep it out of this project.
+3. Deploy `supabase/functions/telegram` as an Edge Function called `telegram`, with "Verify JWT" off
+   (the function checks its own secret).
+4. Run `supabase/telegram.sql` in the SQL Editor, then, with your own project's address:
+
+   ```sql
+   insert into private.telegram_config (function_url) values ('https://xxxxxxxx.supabase.co/functions/v1/telegram');
+   select private.telegram_call('setup');
+   ```
+
+   The app offers Telegram to residents once `bot_username` in `private.telegram_config` is filled in.
+
+Run the last line again if you ever replace the token. When a resident moves out, press **Disconnect** on the apartment's page.
+Restoring a backup sends no messages.
 
 ## How the money is counted
 
