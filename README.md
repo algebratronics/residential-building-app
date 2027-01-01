@@ -103,6 +103,9 @@ The bot also answers `/balance` and `/stop`.
 
    The app offers Telegram to residents once `bot_username` in `private.telegram_config` is filled in.
 
+To try it with a few apartments first, put their ids in `only_units` in `private.telegram_config`; nobody else is offered
+Telegram, and the fee is not charged automatically. Set it back to `null` to open it to everyone.
+
 Run the last line again if you ever replace the token. When a resident moves out, press **Disconnect** on the apartment's page.
 Restoring a backup sends no messages.
 

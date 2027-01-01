@@ -446,7 +446,7 @@ function UnitDetail({ building, ov, id, openEntry, onEdit }) {
     ${u.password
       ? html`<p class="small" style="margin-bottom:12px">${t('login_details')}: <bdi class="mono"><b>${u.label}</b></bdi> · ${t('password')}: <bdi class="mono"><b>${u.password}</b></bdi></p>`
       : u.has_password && html`<p class="small muted" style="margin-bottom:12px">${t('password_hidden')}</p>`}
-    ${tg.data?.ready &&
+    ${tg.data?.ready && (!tg.data.only || tg.data.only.includes(u.id)) &&
     html`<p class="small muted" style="margin-bottom:12px">
       ${tg.data.units[u.id]
         ? html`${t('tg_unit_on', { n: tg.data.units[u.id] })} <button class="btn small" onClick=${telegramOff}>${t('tg_disconnect')}</button>`

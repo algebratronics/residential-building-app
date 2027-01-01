@@ -21,8 +21,11 @@ create table if not exists private.telegram_config (
   -- Shared by this database, Telegram and the Edge Function, so nobody else can call the function.
   hook_secret text not null default encode(extensions.gen_random_bytes(32), 'hex'),
   -- Filled in by the "setup" call. While it is empty the app does not offer Telegram.
-  bot_username text
+  bot_username text,
+  -- Test mode: only these apartments are offered Telegram and can connect. Null: every apartment.
+  only_units uuid[]
 );
+alter table private.telegram_config add column if not exists only_units uuid[];
 
 create table if not exists private.telegram_links (
   code_hash text primary key,
@@ -61,6 +64,13 @@ alter table private.telegram_config enable row level security;
 alter table private.telegram_links enable row level security;
 alter table private.telegram_chats enable row level security;
 alter table private.telegram_outbox enable row level security;
+
+-- Is the bot set up, and open to this apartment?
+create or replace function private.telegram_open(p_unit uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from private.telegram_config
+    where bot_username is not null and (only_units is null or p_unit = any (only_units)));
+$$;
 
 -- ---------------------------------------------------------------- sending
 
@@ -150,8 +160,10 @@ $$;
 create or replace function private.telegram_daily() returns void
 language plpgsql volatile security definer set search_path = '' as $$
 begin
+  -- Not in test mode: a test on one apartment must not charge the whole building.
   perform private.charge_dues(x.building_id) from (
     select distinct u.building_id from private.telegram_chats c join public.units u on u.id = c.unit_id
+    where exists (select 1 from private.telegram_config where only_units is null)
   ) x;
   delete from private.telegram_outbox where created_at < now() - interval '30 days';
   delete from private.telegram_links where expires_at < now();
@@ -182,7 +194,7 @@ declare
   v_unit uuid := private.telegram_session_unit(p_token);
 begin
   return jsonb_build_object(
-    'ready', exists (select 1 from private.telegram_config where bot_username is not null),
+    'ready', private.telegram_open(v_unit),
     'chats', (select count(*) from private.telegram_chats where unit_id = v_unit)
   );
 end;
@@ -196,7 +208,7 @@ declare
   v_bot text := (select bot_username from private.telegram_config);
   v_code text := encode(extensions.gen_random_bytes(16), 'hex');
 begin
-  if v_bot is null then
+  if v_bot is null or not private.telegram_open(v_unit) then
     raise exception 'telegram_off';
   end if;
   delete from private.telegram_links where unit_id = v_unit and (
@@ -220,7 +232,7 @@ $$;
 
 -- ---------------------------------------------------------------- manager
 
--- How many chats each connected apartment has: { ready, units: { unit id: count } }.
+-- How many chats each connected apartment has: { ready, only: null or the test apartments, units: { unit id: count } }.
 create or replace function public.telegram_units(p_building uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
@@ -229,6 +241,7 @@ begin
   end if;
   return jsonb_build_object(
     'ready', exists (select 1 from private.telegram_config where bot_username is not null),
+    'only', (select to_jsonb(only_units) from private.telegram_config),
     'units', coalesce((
       select jsonb_object_agg(x.unit_id, x.n) from (
         select c.unit_id, count(*) as n
@@ -307,7 +320,7 @@ begin
   delete from private.telegram_links
   where code_hash = private.token_hash(p_code) and expires_at > now()
   returning * into v_link;
-  if v_link.unit_id is null then
+  if v_link.unit_id is null or not private.telegram_open(v_link.unit_id) then
     return null;
   end if;
   insert into private.telegram_chats (unit_id, chat_id, lang) values (v_link.unit_id, p_chat, v_link.lang)
@@ -334,7 +347,7 @@ $$;
 revoke all on all tables in schema private from public, anon, authenticated;
 revoke execute on function
   private.telegram_call(text), private.telegram_on_insert(), private.telegram_on_delete(), private.telegram_retry(),
-  private.telegram_daily(), private.telegram_session_unit(text), private.telegram_unit_info(uuid),
+  private.telegram_daily(), private.telegram_open(uuid), private.telegram_session_unit(text), private.telegram_unit_info(uuid),
   public.telegram_status(text), public.telegram_link(text, text), public.telegram_unlink(text),
   public.telegram_units(uuid), public.telegram_disconnect(uuid),
   public.telegram_bot_config(), public.telegram_bot_ready(text), public.telegram_bot_take(),
